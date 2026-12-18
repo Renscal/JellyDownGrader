@@ -196,7 +196,7 @@ The repository publishes a plugin manifest and a release zip:
 3. Open the **Catalogue** tab, install **JellyDownGrader**, and restart Jellyfin.
 4. In the plugin's settings, enter the worker URL and the API token printed by `deploy/install.sh`.
 
-The manifest points at the `v0.1.0` release zip. Its MD5 checksum is in `manifest.json`. Each new release needs a new zip, a new version entry in `manifest.json`, and a matching checksum.
+The manifest points at the `v0.1.1` release zip, built for Jellyfin 10.11 (the plugin targets .NET 9 and Jellyfin.Controller 10.11.11). A plugin built for a different Jellyfin major version does not load, so match the release to your server. Its MD5 checksum is in `manifest.json`. Each new release needs a new zip, a new version entry in `manifest.json`, and a matching checksum.
 
 The plugin builds the queue from the library using the ordering rules in the README's Priority section. Items that already look pre-made (MP4, H.264, 720p, one AAC track) are skipped.
 
