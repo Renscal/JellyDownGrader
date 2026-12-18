@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import json
 import logging
+import os
 import threading
 import time
 import urllib.request
@@ -144,7 +145,7 @@ class Worker:
             season_complete=bool(row["season_complete"]),
         )
         try:
-            process_job(
+            result = process_job(
                 job,
                 scratch_dir=scratch,
                 tools=self.tools,
@@ -156,11 +157,30 @@ class Worker:
                 subs_python=self.cfg.subtitles.python,
             )
             with self.db_lock:
-                db.mark(self.conn, item_id, "done")
+                db.mark_done(
+                    self.conn, item_id, original_bytes=result.original_bytes,
+                    output_bytes=result.output_bytes, final_path=result.final_path)
         except Exception as exc:  # noqa: BLE001 - one bad job must not stop the worker
             log.error("job %s failed: %s", item_id, exc)
             with self.db_lock:
                 db.mark(self.conn, item_id, "error", str(exc)[:2000])
+
+    def stats(self) -> dict:
+        """Storage saved, counting only processed files that still exist.
+
+        If the library share has no contents (not mounted), the figures can't
+        be trusted: every file would look deleted. That case is reported as
+        unavailable instead of zero."""
+        share = Path(self.cfg.paths.library_share)
+        try:
+            share_ok = share.is_dir() and any(share.iterdir())
+        except OSError:
+            share_ok = False
+        if not share_ok:
+            return {"available": False, "reason": f"library share {share} is not mounted or empty"}
+        with self.db_lock:
+            figures = db.storage_stats(self.conn, lambda p: os.path.exists(p))
+        return {"available": True, **figures}
 
     def stop(self) -> None:
         self._stop.set()
@@ -192,7 +212,9 @@ def make_handler(worker: Worker, token: str):
         def do_GET(self):  # noqa: N802
             if not self._authorised():
                 return
-            if self.path == "/status":
+            if self.path == "/stats":
+                self._reply(200, worker.stats())
+            elif self.path == "/status":
                 with worker.state.lock:
                     paused = {"user": worker.state.user_paused, "stress": worker.state.stress_paused}
                 with worker.db_lock:

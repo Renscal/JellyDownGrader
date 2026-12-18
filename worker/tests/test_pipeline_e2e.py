@@ -70,6 +70,10 @@ class PipelineEndToEnd(unittest.TestCase):
         self.assertTrue(final.exists())
         self.assertEqual(len(self.refreshes), 1, "movies refresh after each one")
         self.assertNotEqual(final.read_bytes(), original_bytes)
+        row = self.conn.execute("SELECT original_bytes, output_bytes, final_path FROM jobs").fetchone()
+        self.assertEqual(row["original_bytes"], len(original_bytes))
+        self.assertEqual(row["output_bytes"], final.stat().st_size)
+        self.assertEqual(row["final_path"], str(final))
 
     def test_corrupt_source_fails_and_original_is_kept(self):
         src = self.lib / "broken.mkv"

@@ -33,6 +33,14 @@ public sealed class WorkerClient
         return await resp.Content.ReadFromJsonAsync<JsonElement>(cancellationToken: ct);
     }
 
+    public async Task<JsonElement> GetAsync(string path, CancellationToken ct)
+    {
+        using var req = Request(HttpMethod.Get, path);
+        using var resp = await _http.SendAsync(req, ct);
+        resp.EnsureSuccessStatusCode();
+        return await resp.Content.ReadFromJsonAsync<JsonElement>(cancellationToken: ct);
+    }
+
     public async Task<JsonElement> StatusAsync(CancellationToken ct)
     {
         using var req = Request(HttpMethod.Get, "status");

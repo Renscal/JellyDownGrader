@@ -35,6 +35,13 @@ class Job:
     season_complete: bool = False
 
 
+@dataclass(frozen=True)
+class ProcessResult:
+    original_bytes: int
+    output_bytes: int          # processed file plus subtitle sidecars
+    final_path: str
+
+
 @dataclass
 class Tools:
     ffmpeg: str = "ffmpeg"
@@ -60,15 +67,18 @@ def process_job(
     subtitles: Subtitles | None = None,
     subs_python: str = sys.executable,
     subs_cwd: str = str(_Path(__file__).resolve().parents[1]),
-) -> None:
-    """Run one job. Raises on any failure; the original is untouched in that case."""
+) -> "ProcessResult":
+    """Run one job and return its storage figures. Raises on any failure; the
+    original is untouched in that case."""
     if not job.path.is_file():
         raise FileNotFoundError(f"source missing: {job.path}")
+    original_bytes = job.path.stat().st_size
 
     scratch_dir.mkdir(parents=True, exist_ok=True)
     work = scratch_dir / f"{job.item_id}.mp4"
     work.unlink(missing_ok=True)
     to_clean: list[Path] = []
+    sidecar_finals: list[Path] = []
 
     try:
         # 1. Encode (reads the original, writes only to scratch).
@@ -117,6 +127,7 @@ def process_job(
 
         # 5. Swap. The original is replaced only now.
         swap_in(job.path, staged, [], sidecars=sidecars)
+        sidecar_finals = [final for _, final in sidecars]
     finally:
         work.unlink(missing_ok=True)
         for leftover in to_clean:
@@ -129,7 +140,11 @@ def process_job(
         refresh_now = refresh_policy.on_episode_done(job.item_id, job.season_complete)
     if refresh_now:
         on_refresh()
+    output_bytes = final_path(job.path).stat().st_size
+    for vtt in sidecar_finals:
+        output_bytes += vtt.stat().st_size
     log.info("done %s", job.path.name)
+    return ProcessResult(original_bytes, output_bytes, str(final_path(job.path)))
 
 
 def _make_subtitles(job: Job, subs: Subtitles, scratch: Path, *, python: str, cwd: str,

@@ -40,6 +40,11 @@ public sealed class JdgController : ControllerBase
         return Ok(new { queued = jobs.Count, worker = result });
     }
 
+    /// <summary>Storage saved by processed files that still exist on the share.</summary>
+    [HttpGet("Stats")]
+    public async Task<IActionResult> Stats(CancellationToken ct) =>
+        Ok(await Worker().GetAsync("stats", ct));
+
     [HttpGet("Status")]
     public async Task<IActionResult> Status(CancellationToken ct) =>
         Ok(await Worker().StatusAsync(ct));

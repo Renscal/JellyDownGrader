@@ -30,13 +30,41 @@
         </div>
         <button is="emby-button" type="submit" class="raised button-submit block">Save</button>
       </form>
+      <h3>Storage saved</h3>
+      <p id="jdgStorage">Loading...</p>
+      <button is="emby-button" type="button" id="jdgStorageRefresh" class="raised">Refresh</button>
     </div>
   </div>
   <script type="text/javascript">
     var JdgConfig = {
       pluginUniqueId: '8f2b6c1e-4d7a-4b9e-9c3a-5e1f0a7d2b11'
     };
+    function formatBytes(n) {
+      var units = ['B', 'KB', 'MB', 'GB', 'TB'];
+      var i = 0;
+      while (n >= 1024 && i < units.length - 1) { n /= 1024; i++; }
+      return (i === 0 ? n : n.toFixed(1)) + ' ' + units[i];
+    }
+    function loadStorage() {
+      var out = document.querySelector('#jdgStorage');
+      out.textContent = 'Loading...';
+      ApiClient.ajax({ type: 'GET', url: ApiClient.getUrl('Jdg/Stats'), dataType: 'json' }).then(function (s) {
+        if (!s.available) {
+          out.textContent = 'Not available: ' + (s.reason || 'library share unreachable') + '.';
+          return;
+        }
+        var pct = s.original_bytes > 0 ? Math.round(100 * s.saved_bytes / s.original_bytes) : 0;
+        out.textContent = 'Saved ' + formatBytes(s.saved_bytes) + ' across ' + s.processed +
+          ' processed files (' + formatBytes(s.original_bytes) + ' before, ' +
+          formatBytes(s.output_bytes) + ' after, ' + pct + '% smaller). ' +
+          'Files deleted from the server no longer count.';
+      }).catch(function (e) {
+        out.textContent = 'Could not reach the worker: ' + e;
+      });
+    }
+    document.querySelector('#jdgStorageRefresh').addEventListener('click', loadStorage);
     document.querySelector('#jdgConfigPage').addEventListener('pageshow', function () {
+      loadStorage();
       Dashboard.showLoadingMsg();
       ApiClient.getPluginConfiguration(JdgConfig.pluginUniqueId).then(function (config) {
         document.querySelector('#workerUrl').value = config.WorkerUrl;

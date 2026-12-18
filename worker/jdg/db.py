@@ -15,6 +15,7 @@ from __future__ import annotations
 import sqlite3
 from datetime import datetime, timezone
 from pathlib import Path
+from typing import Callable
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS jobs (
@@ -29,7 +30,10 @@ CREATE TABLE IF NOT EXISTS jobs (
     status      TEXT NOT NULL CHECK (status IN ('queued','running','done','error')),
     attempts    INTEGER NOT NULL DEFAULT 0,
     error       TEXT,
-    updated_at  TEXT NOT NULL
+    updated_at  TEXT NOT NULL,
+    original_bytes INTEGER,   -- size of the original when processed
+    output_bytes   INTEGER,   -- size of the processed file plus its subtitles
+    final_path     TEXT       -- where the processed file was swapped in
 );
 CREATE INDEX IF NOT EXISTS idx_jobs_status ON jobs(status, seq);
 """
@@ -46,6 +50,12 @@ def connect(path: Path) -> sqlite3.Connection:
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA journal_mode = WAL")
     conn.executescript(SCHEMA)
+    # Databases created before storage tracking lack the size columns.
+    have = {row["name"] for row in conn.execute("PRAGMA table_info(jobs)")}
+    for column, kind in (("original_bytes", "INTEGER"), ("output_bytes", "INTEGER"),
+                         ("final_path", "TEXT")):
+        if column not in have:
+            conn.execute(f"ALTER TABLE jobs ADD COLUMN {column} {kind}")
     conn.commit()
     return conn
 
@@ -85,6 +95,42 @@ def mark(conn: sqlite3.Connection, item_id: str, status: str, error: str | None 
         (status, error, _now(), attempts_bump, item_id),
     )
     conn.commit()
+
+
+def mark_done(conn: sqlite3.Connection, item_id: str, *, original_bytes: int,
+              output_bytes: int, final_path: str) -> None:
+    conn.execute(
+        """UPDATE jobs SET status = 'done', error = NULL, updated_at = ?,
+           original_bytes = ?, output_bytes = ?, final_path = ?
+           WHERE item_id = ?""",
+        (_now(), original_bytes, output_bytes, final_path, item_id),
+    )
+    conn.commit()
+
+
+def storage_stats(conn: sqlite3.Connection, file_exists: Callable[[str], bool]) -> dict:
+    """Storage saved by processed items whose processed file still exists.
+
+    A processed file that has been deleted (for example by removing the media
+    in Jellyfin) drops out of every total, so the savings reflect what is
+    actually on disk now."""
+    rows = conn.execute(
+        """SELECT final_path, original_bytes, output_bytes FROM jobs
+           WHERE status = 'done' AND final_path IS NOT NULL"""
+    ).fetchall()
+    processed = original_total = output_total = 0
+    for row in rows:
+        if not file_exists(row["final_path"]):
+            continue
+        processed += 1
+        original_total += row["original_bytes"] or 0
+        output_total += row["output_bytes"] or 0
+    return {
+        "processed": processed,
+        "original_bytes": original_total,
+        "output_bytes": output_total,
+        "saved_bytes": original_total - output_total,
+    }
 
 
 def requeue_interrupted(conn: sqlite3.Connection) -> int:

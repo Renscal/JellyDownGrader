@@ -143,6 +143,7 @@ The plugin talks to the worker over HTTP on `[worker] api_host:api_port`. Every 
 |---|---|---|
 | `POST /jobs` | list of `{item_id, kind, path, series_id?, season?, episode?, season_complete?}` | Add jobs in the order given. `kind` is `movie` or `episode`. Items already queued or done are ignored. |
 | `GET /status` | none | Queue counts and pause state (`user`, `stress`). |
+| `GET /stats` | none | Storage saved by processed files that still exist on the share. If the share is unmounted or empty, returns `available: false` rather than zero. |
 | `POST /pause` | none | User pause. Also flushes any waiting library refresh. |
 | `POST /resume` | none | Clears the user pause. |
 | `POST /retry-errors` | none | Requeues every failed job. |
@@ -182,7 +183,8 @@ The swap refuses to run if the target path already holds a different file, so no
 
 The plugin is in `plugin/JellyDownGrader`. It adds two admin pages in the Jellyfin dashboard:
 
-- **Settings:** worker URL, API token (must equal the worker's `api_token`), play-count window, recent-series window, and whether to use Playback Reporting.
+- **Settings:** worker URL, API token (must equal the worker's `api_token`), play-count window, recent-series window, whether to use Playback Reporting, and **Storage saved**.
+- **Storage saved:** the space saved by processed files that still exist, with the totals before and after processing. The figure comes from the worker's `GET /stats`. Deleting a processed item from the server removes its saving from the total, because the worker only counts files that are still on the share.
 - **JellyDownGrader queue:** worker status, **Queue library** (builds the ordered queue and sends it to the worker), **Pause** and **Resume** (your pause, which also runs any waiting library refresh), and **Retry failed**.
 
 The plugin builds the queue from the library using the ordering rules in the README's Priority section. Items that already look pre-made (MP4, H.264, 720p, one AAC track) are skipped.
@@ -193,6 +195,7 @@ Admin endpoints (all need Jellyfin's admin policy):
 |---|---|
 | `POST /Jdg/Queue` | Build the queue from the library and send it to the worker. |
 | `GET /Jdg/Status` | Worker status. |
+| `GET /Jdg/Stats` | Storage saved (from the worker). |
 | `POST /Jdg/Pause` | User pause. |
 | `POST /Jdg/Resume` | Resume after a user pause. |
 | `POST /Jdg/RetryErrors` | Requeue failed jobs. |
@@ -211,6 +214,12 @@ Install by copying the built `JellyDownGrader.dll` into a folder under Jellyfin'
 ### Play counts (Playback Reporting)
 
 The series fallback reads play counts from the Playback Reporting plugin's query endpoint (`/user_usage_stats/submit_custom_query`), over the window in `PopularityWindowDays`. The SQL assumes a table named `PlaybackActivity` with `ItemId` and `DateCreated` columns. Check this against the installed plugin version. If the query fails, ordering falls back to recency only, and the failure is not reported.
+
+## Storage accounting
+
+For each processed item the worker records the original's size, the processed file's size plus its subtitle files, and the final path. `GET /stats` totals `original − output` over items whose processed file still exists. Deleting the media on the server deletes that file, so the item leaves the total automatically.
+
+If the library share is unmounted or empty, every file would look deleted, so the worker reports `available: false` instead of a misleading zero. Use a non-empty share for this check; a library that is legitimately empty will also show as unavailable.
 
 ## Library refresh timing
 
@@ -325,6 +334,7 @@ The tests cover queue ordering, encode command construction, output verification
 | Subtitles: WebVTT output, faster-whisper transcription, sidecars swapped in with the video | Done. Real Danish speech test passes with the `small` model. |
 | Subtitles: Danish translation (NLLB) | Code done, tested with a stub. Real model not run yet. |
 | Jellyfin plugin: settings page, queue page, admin API, queue builder | Built. C# ordering rules unit-tested (4 xUnit tests). Not run in a live Jellyfin server yet. |
+| Storage saved on the settings page (deleted media drops out) | Done, tested (worker unit tests and plugin build) |
 | Jellyfin plugin packaging (meta.json and zip) | Not started |
 
 **Known blockers on the development machine:**
