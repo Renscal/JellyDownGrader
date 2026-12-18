@@ -168,7 +168,7 @@ The tests cover queue ordering, encode command construction, loudness parsing, t
 | Area | Status |
 |---|---|
 | Queue ordering (movies first, series by recency / 7-day popularity) | Done, tested |
-| Encode command builder (H.264 720p, two audio tracks, loudness) | Done, tested. End-to-end run on a generated clip passes. |
+| Encode command builder (H.264 720p, two audio tracks, loudness) | Done, tested. Takes the ffmpeg binary as a parameter. End-to-end run on a generated clip passes. |
 | Loudness two-pass measure and parse | Done, tested. Output track measures −23.0 LUFS on the test clip. |
 | Stress gate (hysteresis, playback pause) | Done, tested |
 | Config loader (TOML, defaults, unknown-key errors) | Done, tested |

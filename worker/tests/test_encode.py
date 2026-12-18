@@ -76,6 +76,13 @@ class EncodeCommandTests(unittest.TestCase):
         self.assertIn("0:a:1", cmd)
         self.assertIn("print_format=json", " ".join(cmd))
 
+    def test_custom_ffmpeg_binary_is_used_for_both_commands(self):
+        path = "/home/you/.local/bin/ffmpeg"
+        enc = build_encode_cmd("in.mkv", "out.mp4", MOVIE_PROFILE, ffmpeg=path)
+        meas = loudnorm_measure_cmd("in.mkv", MOVIE_PROFILE, ffmpeg=path)
+        self.assertEqual(enc[0], path)
+        self.assertEqual(meas[0], path)
+
     def test_parse_rejects_output_without_measurement(self):
         with self.assertRaises(ValueError):
             parse_loudnorm_measure("no json here")

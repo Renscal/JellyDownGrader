@@ -32,14 +32,12 @@ class EndToEndTests(unittest.TestCase):
                 "-c:a", "ac3", "-b:a", "384k", src,
             ], check=True)
 
-            measure = loudnorm_measure_cmd(src, MOVIE_PROFILE, 0)
-            measure[0] = FFMPEG
+            measure = loudnorm_measure_cmd(src, MOVIE_PROFILE, 0, ffmpeg=FFMPEG)
             stderr = subprocess.run(measure, capture_output=True, text=True).stderr
             measured = parse_loudnorm_measure(stderr)
 
             cmd = build_encode_cmd(src, dest, MOVIE_PROFILE, source_fps=24.0,
-                                   measured_loudness=measured)
-            cmd[0] = FFMPEG
+                                   measured_loudness=measured, ffmpeg=FFMPEG)
             proc = subprocess.run(cmd, capture_output=True, text=True)
             self.assertEqual(proc.returncode, 0, proc.stderr)
 

@@ -58,11 +58,12 @@ def loudnorm_filter(profile: EncodeProfile, measured: dict | None = None) -> str
     return "loudnorm=" + ":".join(parts)
 
 
-def loudnorm_measure_cmd(src: str, profile: EncodeProfile, audio_index: int = 0) -> list[str]:
+def loudnorm_measure_cmd(src: str, profile: EncodeProfile, audio_index: int = 0,
+                         ffmpeg: str = "ffmpeg") -> list[str]:
     """Pass 1: measure loudness of one audio track. The JSON summary is
     printed on stderr; parse it with parse_loudnorm_measure()."""
     return [
-        "ffmpeg", "-nostdin", "-hide_banner", "-v", "info",
+        ffmpeg, "-nostdin", "-hide_banner", "-v", "info",
         "-i", src,
         "-map", f"0:a:{audio_index}",
         "-af", (
@@ -104,10 +105,11 @@ def build_encode_cmd(
     has_audio: bool = True,
     source_fps: float | None = None,
     measured_loudness: dict | None = None,
+    ffmpeg: str = "ffmpeg",
 ) -> list[str]:
     """Pass 2: the full encode, muxed as MP4 with faststart."""
     cmd = [
-        "ffmpeg", "-nostdin", "-y", "-v", "error",
+        ffmpeg, "-nostdin", "-y", "-v", "error",
         "-i", src,
         "-map", "0:v:0",
         "-vf", video_filters(profile, source_fps),
