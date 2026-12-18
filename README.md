@@ -187,6 +187,17 @@ The plugin is in `plugin/JellyDownGrader`. It adds two admin pages in the Jellyf
 - **Storage saved:** the space saved by processed files that still exist, with the totals before and after processing. The figure comes from the worker's `GET /stats`. Deleting a processed item from the server removes its saving from the total, because the worker only counts files that are still on the share.
 - **JellyDownGrader queue:** worker status, **Queue library** (builds the ordered queue and sends it to the worker), **Pause** and **Resume** (your pause, which also runs any waiting library refresh), and **Retry failed**.
 
+### Installing the plugin
+
+The repository publishes a plugin manifest and a release zip:
+
+1. In Jellyfin, open **Dashboard → Plugins → Repositories → New Repository**.
+2. Name: `JellyDownGrader`. URL: `https://raw.githubusercontent.com/Renscal/JellyDownGrader/main/manifest.json`.
+3. Open the **Catalogue** tab, install **JellyDownGrader**, and restart Jellyfin.
+4. In the plugin's settings, enter the worker URL and the API token printed by `deploy/install.sh`.
+
+The manifest points at the `v0.1.0` release zip. Its MD5 checksum is in `manifest.json`. Each new release needs a new zip, a new version entry in `manifest.json`, and a matching checksum.
+
 The plugin builds the queue from the library using the ordering rules in the README's Priority section. Items that already look pre-made (MP4, H.264, 720p, one AAC track) are skipped.
 
 Admin endpoints (all need Jellyfin's admin policy):
