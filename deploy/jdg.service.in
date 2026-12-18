@@ -1,0 +1,40 @@
+[Unit]
+Description=JellyDownGrader worker (pre-encodes Jellyfin media for browser playback)
+Documentation=https://github.com/Renscal/JellyDownGrader
+Wants=network-online.target
+After=network-online.target remote-fs.target
+RequiresMountsFor=@LIBRARY_SHARE@
+
+[Service]
+Type=simple
+User=jdg
+Group=jdg
+WorkingDirectory=@ROOT@/worker
+ExecStart=/usr/bin/python3 -m jdg --config @ETC@/jdg.toml
+Environment=PYTHONUNBUFFERED=1
+Restart=on-failure
+RestartSec=15
+Nice=10
+# Keep the worker from starving the rest of the machine.
+CPUWeight=50
+IOWeight=50
+
+# State and scratch live in systemd-managed directories.
+StateDirectory=jdg
+CacheDirectory=jdg
+
+# Hardening. The worker needs only its state, its scratch space and the
+# library share, all listed below.
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+LockPersonality=true
+ReadWritePaths=@SCRATCH@ @STATE@ @LIBRARY_SHARE@
+
+[Install]
+WantedBy=multi-user.target

@@ -125,8 +125,10 @@ Pausing sends `SIGSTOP` to the encoder process, and resuming sends `SIGCONT`, so
 
 ## Running the worker
 
+Under systemd this is `systemctl start jdg`. To run it by hand, from the `worker/` directory:
+
 ```bash
-python3 -m jdg --config /etc/jdg/jdg.toml
+cd worker && python3 -m jdg --config /etc/jdg/jdg.toml
 ```
 
 The worker refuses to start unless `[worker] api_token` is set. It keeps its queue in `paths.state_db`. On start it requeues any job that was running when it stopped.
@@ -233,18 +235,70 @@ If any check fails, the job is marked `error`, the original is left untouched, a
 
 **Originals are deleted immediately after verification.** There is no holding period.
 
-## Install (worker, Debian)
+## Install on Debian
+
+Run from a checkout of the repository, as root:
 
 ```bash
-sudo apt install ffmpeg python3          # needs libx264 (and the native aac encoder)
 git clone https://github.com/Renscal/JellyDownGrader.git
 cd JellyDownGrader
-sudo install -d /etc/jdg /var/lib/jdg
-sudo cp worker/jdg.example.toml /etc/jdg/jdg.toml
-python3 -m unittest discover -s worker/tests -t worker
+sudo JDG_LIBRARY_SHARE=/mnt/jellyfin-media JDG_API_HOST=192.168.1.20 ./deploy/install.sh
 ```
 
-The worker needs no third-party Python packages for the core logic. Subtitle generation will need `faster-whisper` and a translation model once that part is added.
+The script:
+
+1. Installs `ffmpeg` and `python3` (3.11 or newer) from Debian's repositories.
+2. Creates the system user `jdg`.
+3. Copies the worker to `/opt/jdg/worker`, leaving tests out.
+4. Creates a subtitle environment at `/opt/jdg/subs-venv` with faster-whisper (pinned `av<16`).
+5. Writes `/etc/jdg/jdg.toml` from the example, with a new random API token, paths set for this install, and `root:jdg` ownership at mode `0640`. An existing config is kept.
+6. Installs `/etc/systemd/system/jdg.service`, enables it, and starts it.
+7. Prints the API token. Enter it in the plugin's settings.
+
+Options, set as environment variables:
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `JDG_LIBRARY_SHARE` | `/mnt/jellyfin-media` | Mount point of the library share. The service won't start until it's mounted. |
+| `JDG_API_HOST` | `127.0.0.1` | Address the plugin API binds to. Use the Debian box's LAN address so Jellyfin can reach it. |
+| `JDG_API_PORT` | `8787` | Port of the plugin API. |
+| `JDG_SUBTITLES` | `1` | `0` skips faster-whisper and turns subtitles off. |
+| `JDG_NO_START` | `0` | `1` installs and enables the service without starting it. |
+
+The script is safe to re-run. It refreshes the code and the unit, and keeps the existing config and state.
+
+### Service
+
+```bash
+systemctl status jdg          # state
+journalctl -u jdg -f          # live log
+sudo systemctl restart jdg    # after a config change
+```
+
+The unit runs as `jdg`, restarts on failure after 15 seconds, and is limited by systemd hardening: it can write only to `/var/lib/jdg`, `/var/cache/jdg/scratch` and the library share. It won't start until the share is mounted (`RequiresMountsFor`).
+
+### Files
+
+| Path | Contents |
+|---|---|
+| `/opt/jdg/worker` | Worker code |
+| `/opt/jdg/subs-venv` | Subtitle environment |
+| `/etc/jdg/jdg.toml` | Configuration, including the API token |
+| `/var/lib/jdg/state.db` | Job queue |
+| `/var/cache/jdg/scratch` | Working copies |
+| `/etc/systemd/system/jdg.service` | Service unit |
+
+### Uninstall
+
+```bash
+sudo ./deploy/uninstall.sh
+```
+
+This stops the service and removes the unit and `/opt/jdg`. It keeps the config, state and scratch directories.
+
+### Testing the install script without root
+
+Set `JDG_SKIP_SYSTEM=1` along with the path overrides (`JDG_ROOT`, `JDG_ETC`, `JDG_STATE`, `JDG_CACHE`, `JDG_UNIT_DIR`) to exercise the script in a scratch directory.
 
 ## Development
 
