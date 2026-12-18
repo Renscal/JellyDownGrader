@@ -7,6 +7,12 @@
     <div class="content-primary">
       <form id="jdgConfigForm">
         <div class="inputContainer">
+          <label>
+            <input id="jdgEnabled" type="checkbox" is="emby-checkbox" />
+            <span>Enabled. When off, the plugin refuses queue, pause, resume and retry actions and pauses the worker. Takes effect immediately, no restart needed.</span>
+          </label>
+        </div>
+        <div class="inputContainer">
           <label for="workerUrl">Worker URL</label>
           <input id="workerUrl" type="text" is="emby-input" />
         </div>
@@ -67,6 +73,7 @@
       loadStorage();
       Dashboard.showLoadingMsg();
       ApiClient.getPluginConfiguration(JdgConfig.pluginUniqueId).then(function (config) {
+        document.querySelector('#jdgEnabled').checked = config.Enabled;
         document.querySelector('#workerUrl').value = config.WorkerUrl;
         document.querySelector('#apiToken').value = config.ApiToken;
         document.querySelector('#popularityWindowDays').value = config.PopularityWindowDays;
@@ -78,13 +85,34 @@
     document.querySelector('#jdgConfigForm').addEventListener('submit', function (e) {
       e.preventDefault();
       Dashboard.showLoadingMsg();
+      function workerCall(path) {
+        return ApiClient.ajax({ type: 'POST', url: ApiClient.getUrl('Jdg/' + path), dataType: 'json' });
+      }
+      var wantEnabled = document.querySelector('#jdgEnabled').checked;
       ApiClient.getPluginConfiguration(JdgConfig.pluginUniqueId).then(function (config) {
-        config.WorkerUrl = document.querySelector('#workerUrl').value;
-        config.ApiToken = document.querySelector('#apiToken').value;
-        config.PopularityWindowDays = parseInt(document.querySelector('#popularityWindowDays').value, 10);
-        config.RecentSeriesDays = parseInt(document.querySelector('#recentSeriesDays').value, 10);
-        config.UsePlaybackReporting = document.querySelector('#usePlaybackReporting').checked;
-        return ApiClient.updatePluginConfiguration(JdgConfig.pluginUniqueId, config);
+        var wasEnabled = config.Enabled;
+        // Disabling: pause the worker while the plugin still accepts the call, then save.
+        // Enabling: save first, then resume the worker, so the resume is accepted.
+        var before = (wasEnabled && !wantEnabled)
+          ? workerCall('Pause').catch(function (e) {
+              Dashboard.alert('Could not pause the worker (' + e + '). The switch will still be saved, but the worker may keep running.');
+            })
+          : Promise.resolve();
+        return before.then(function () {
+          config.Enabled = wantEnabled;
+          config.WorkerUrl = document.querySelector('#workerUrl').value;
+          config.ApiToken = document.querySelector('#apiToken').value;
+          config.PopularityWindowDays = parseInt(document.querySelector('#popularityWindowDays').value, 10);
+          config.RecentSeriesDays = parseInt(document.querySelector('#recentSeriesDays').value, 10);
+          config.UsePlaybackReporting = document.querySelector('#usePlaybackReporting').checked;
+          return ApiClient.updatePluginConfiguration(JdgConfig.pluginUniqueId, config).then(function () {
+            if (!wasEnabled && wantEnabled) {
+              return workerCall('Resume').catch(function (e) {
+                Dashboard.alert('Saved, but could not resume the worker (' + e + ').');
+              });
+            }
+          });
+        });
       }).then(function () {
         Dashboard.processPluginConfigurationUpdateResult();
       });

@@ -20,8 +20,22 @@
       function call(method, path) {
         return ApiClient.ajax({ type: method, url: ApiClient.getUrl('Jdg/' + path), dataType: 'json' });
       }
+      function setEnabled(on) {
+        ['#jdgQueueBtn', '#jdgPauseBtn', '#jdgResumeBtn', '#jdgRetryBtn'].forEach(function (id) {
+          document.querySelector(id).disabled = !on;
+        });
+      }
       function refresh() {
-        call('GET', 'Status').then(function (s) {
+        call('GET', 'Status').then(function (r) {
+          if (!r.enabled) {
+            setEnabled(false);
+            document.querySelector('#jdgCounts').textContent =
+              'JellyDownGrader is disabled. Turn it on in the plugin settings.';
+            document.querySelector('#jdgPause').textContent = '';
+            return;
+          }
+          setEnabled(true);
+          var s = r.status || {};
           var c = s.counts || {};
           document.querySelector('#jdgCounts').textContent =
             'Queued ' + (c.queued || 0) + ', running ' + (c.running || 0) +

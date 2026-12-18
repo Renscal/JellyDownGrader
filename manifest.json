@@ -9,12 +9,12 @@
     "imageUrl": "",
     "versions": [
       {
-        "version": "0.1.1.0",
-        "changelog": "Built for Jellyfin 10.11 (net9.0). Settings page, queue page, admin API, storage saved figure.",
+        "version": "0.1.2.0",
+        "changelog": "Enable/disable switch in settings, takes effect without a restart. Built for Jellyfin 10.11.",
         "targetAbi": "10.11.11.0",
-        "sourceUrl": "https://github.com/Renscal/JellyDownGrader/releases/download/v0.1.1/JellyDownGrader_0.1.1.zip",
-        "checksum": "eceb3dd97d0c28e278fe549391798f8f",
-        "timestamp": "2026-12-18T18:00:00Z"
+        "sourceUrl": "https://github.com/Renscal/JellyDownGrader/releases/download/v0.1.2/JellyDownGrader_0.1.2.zip",
+        "checksum": "a2caa4aa9ed61de467380fa8926b1688",
+        "timestamp": "2026-12-18T19:00:00Z"
       }
     ]
   }

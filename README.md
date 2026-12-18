@@ -183,7 +183,7 @@ The swap refuses to run if the target path already holds a different file, so no
 
 The plugin is in `plugin/JellyDownGrader`. It adds two admin pages in the Jellyfin dashboard:
 
-- **Settings:** worker URL, API token (must equal the worker's `api_token`), play-count window, recent-series window, whether to use Playback Reporting, and **Storage saved**.
+- **Settings:** an **Enabled** switch (see below), worker URL, API token (must equal the worker's `api_token`), play-count window, recent-series window, whether to use Playback Reporting, and **Storage saved**.
 - **Storage saved:** the space saved by processed files that still exist, with the totals before and after processing. The figure comes from the worker's `GET /stats`. Deleting a processed item from the server removes its saving from the total, because the worker only counts files that are still on the share.
 - **JellyDownGrader queue:** worker status, **Queue library** (builds the ordered queue and sends it to the worker), **Pause** and **Resume** (your pause, which also runs any waiting library refresh), and **Retry failed**.
 
@@ -196,7 +196,9 @@ The repository publishes a plugin manifest and a release zip:
 3. Open the **Catalogue** tab, install **JellyDownGrader**, and restart Jellyfin.
 4. In the plugin's settings, enter the worker URL and the API token printed by `deploy/install.sh`.
 
-The manifest points at the `v0.1.1` release zip, built for Jellyfin 10.11 (the plugin targets .NET 9 and Jellyfin.Controller 10.11.11). A plugin built for a different Jellyfin major version does not load, so match the release to your server. Its MD5 checksum is in `manifest.json`. Each new release needs a new zip, a new version entry in `manifest.json`, and a matching checksum.
+The manifest points at the `v0.1.2` release zip, built for Jellyfin 10.11 (the plugin targets .NET 9 and Jellyfin.Controller 10.11.11). A plugin built for a different Jellyfin major version does not load, so match the release to your server. Its MD5 checksum is in `manifest.json`. Each new release needs a new zip, a new version entry in `manifest.json`, and a matching checksum.
+
+**Enabled switch:** when off, the plugin refuses queue, pause, resume and retry actions (HTTP 409) and the queue page shows that it is disabled. Turning it off also pauses the worker, and turning it on resumes it. Both take effect at once, with no Jellyfin or worker restart. Storage saved stays visible while disabled, since it's read-only. Jobs already running finish or wait as the worker's pause rules say.
 
 The plugin builds the queue from the library using the ordering rules in the README's Priority section. Items that already look pre-made (MP4, H.264, 720p, one AAC track) are skipped.
 
