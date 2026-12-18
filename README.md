@@ -168,19 +168,28 @@ The tests cover queue ordering, encode command construction, loudness parsing, t
 | Area | Status |
 |---|---|
 | Queue ordering (movies first, series by recency / 7-day popularity) | Done, tested |
-| Encode command builder (H.264 720p, two audio tracks, loudness) | Done, tested. Not yet run against real media. |
-| Loudness two-pass measure and parse | Done, tested |
+| Encode command builder (H.264 720p, two audio tracks, loudness) | Done, tested. End-to-end run on a generated clip passes. |
+| Loudness two-pass measure and parse | Done, tested. Output track measures −23.0 LUFS on the test clip. |
 | Stress gate (hysteresis, playback pause) | Done, tested |
 | Config loader (TOML, defaults, unknown-key errors) | Done, tested |
-| Verification (probe, decode check, track/subtitle checks) | Not started |
+| Verification (720p, H.264, two audio tracks with only the original default, duration, full decode) | Done, tested, including end-to-end. Subtitle VTT checks not yet added. |
 | Worker job loop, state DB, scratch handling, deletion | Not started |
 | Subtitles (faster-whisper, Danish translation) | Not started |
 | Jellyfin plugin (C#, queue view, settings page) | Not started |
 
 **Known blockers on the development machine:**
 
-- The installed `ffmpeg` is the OBS build (`ffmpeg-obs`) and fails to load `libsndio.so.7`, which is not present. Real encodes can't run until a working `ffmpeg` is installed.
+- The system `ffmpeg` package needs `libjxl` 0.13, but the system has 0.12, and `libjxl` is pinned in `/etc/pacman.conf` for Hyprland. Resolved: a private ffmpeg 9.1 is built into `~/.local/bin` (libx264 enabled, libjxl disabled). Point `paths.ffmpeg` and `paths.ffprobe` at it.
 - `dotnet` is not installed, so the plugin can't be built yet.
+
+**Running the end-to-end test with the private build:**
+
+```bash
+JDG_FFMPEG=$HOME/.local/bin/ffmpeg JDG_FFPROBE=$HOME/.local/bin/ffprobe \
+  python3 -m unittest discover -s worker/tests -t worker
+```
+
+The end-to-end test is skipped when ffmpeg isn't found.
 
 ## Open questions
 
