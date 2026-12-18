@@ -1,0 +1,47 @@
+# JellyDownGrader worker configuration.
+# Copy to /etc/jdg/jdg.toml (or pass --config). Every key is optional; the
+# values below are the defaults.
+
+[paths]
+library_share = "/mnt/jellyfin-media"   # NFS/SMB mount of the Jellyfin library
+scratch_dir = "/var/tmp/jdg-scratch"    # local working copies on the worker
+state_db = "/var/lib/jdg/state.db"      # SQLite job state
+
+[encoding]
+movie_crf = 24          # 18 (near-lossless) to 28 (small); lower = larger file
+episode_crf = 25
+animation_crf = 25      # used with -tune animation
+preset = "slower"       # x264 preset; slower = smaller file at the same CRF
+max_fps = 30            # sources above this frame rate are reduced to it
+maxrate = "3M"          # peak bitrate cap
+bufsize = "6M"
+
+[loudness]
+target_lufs = -23.0     # EBU R128 integrated loudness target
+true_peak = -2.0        # dBTP ceiling
+lra = 11.0              # loudness range target
+audio_bitrate = "128k" # bitrate of the normalised AAC track
+
+[subtitles]
+enabled = true
+whisper_model = "large-v3"          # faster-whisper model name
+device = "auto"                     # "auto", "cuda" or "cpu"
+compute_type = "int8"               # int8 for CPU, float16 for CUDA
+original_language = "auto"          # "auto" detects; or an ISO code such as "en"
+translate_to = ["da"]               # extra languages, produced from the transcript
+translation_model = "facebook/nllb-200-distilled-600M"
+
+[stress]
+load_high = 1.0         # pause when 5-min load per core exceeds this
+load_low = 0.7          # resume only when load per core stays below this
+temp_high_c = 85.0      # pause at or above this CPU temperature
+temp_low_c = 78.0       # resume only below this
+hold_seconds = 60.0     # how long calm must last before resuming
+sample_seconds = 15.0   # how often the machine is checked
+pause_on_playback = true  # pause while Jellyfin has an active playback session
+
+[jellyfin]
+url = "http://jellyfin.local:8096"
+api_key = ""                        # Jellyfin dashboard -> API Keys
+popularity_window_days = 7          # play-count window for the series fallback
+recent_series_days = 7              # a series added within this window counts as "new"

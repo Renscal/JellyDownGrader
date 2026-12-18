@@ -1,0 +1,33 @@
+# Python
+__pycache__/
+*.pyc
+.venv/
+*.egg-info/
+
+# .NET (plugin)
+bin/
+obj/
+*.user
+.vs/
+
+# Local runtime state and scratch
+.jel-downgrader/
+*.db
+*.db-wal
+*.db-shm
+scratch/
+
+# Media and encoder output (never commit these)
+*.mkv
+*.mp4
+*.m4v
+*.mov
+*.avi
+*.webm
+*.vtt
+*.srt
+
+# Secrets and local config (keep the example, not the real file)
+.env
+jdg.toml
+*.secret
