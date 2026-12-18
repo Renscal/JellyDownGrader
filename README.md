@@ -134,6 +134,15 @@ The original file stays in place, unchanged and playable, for the whole job.
 
 The swap refuses to run if the target path already holds a different file, so nothing is overwritten by accident.
 
+## Library refresh timing
+
+Jellyfin is told to refresh its library only at these points:
+
+- **Movies:** after each movie is swapped in.
+- **Episodes:** when a whole season is finished, or when you pause the pipeline from the Jellyfin plugin. A stress pause does not trigger a refresh.
+
+A refresh picks up every processed file, so each refresh clears the waiting list. Until a refresh runs, finished episodes may still show their original file, and staged swaps may show as two copies.
+
 ## Safety rules (planned: enforced once the verification step is built)
 
 Originals are deleted only after the new file passes every check:
@@ -181,6 +190,7 @@ The tests cover queue ordering, encode command construction, output verification
 | Config loader (TOML, defaults, unknown-key errors) | Done, tested |
 | Verification (720p, H.264, one default AAC track, duration, full decode) | Done, tested, including end-to-end. Subtitle VTT checks not yet added. |
 | Original lifecycle: staged write, atomic swap, recovery (`jdg/swap.py`) | Done, tested |
+| Library refresh timing (movies each, episodes per season or on user pause) | Done, tested |
 | Worker job loop, state DB, scratch handling | Not started |
 | Subtitles (faster-whisper, Danish translation) | Not started |
 | Jellyfin plugin (C#, queue view, settings page) | Not started |
