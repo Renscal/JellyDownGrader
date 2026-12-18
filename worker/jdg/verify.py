@@ -1,8 +1,8 @@
 """Checks that must all pass before an original file may be deleted.
 
-`check_output` takes the ffprobe JSON of the new file and the known source
-duration, and returns the list of failed checks (empty means pass). Parsing
-and rules are pure so they can be tested without media files.
+`check_output` takes the ffprobe result of the new file and the source
+duration, and returns the list of failed checks (empty means pass). The rules
+are pure so they can be tested without media files.
 
 ffprobe/decode execution lives in `probe_file` and `full_decode_ok`.
 """
@@ -82,10 +82,14 @@ def check_output(probe: Probe, source_duration: float | None, *,
         if v.codec_name != "h264":
             failures.append(f"video codec is {v.codec_name}, expected h264")
 
-    if len(probe.audio) != 2:
-        failures.append(f"expected 2 audio tracks, found {len(probe.audio)}")
-    elif not probe.audio[0].default or probe.audio[1].default:
-        failures.append("track 0 (original) must be the only default audio track")
+    if len(probe.audio) != 1:
+        failures.append(f"expected 1 audio track, found {len(probe.audio)}")
+    else:
+        a = probe.audio[0]
+        if not a.default:
+            failures.append("the audio track must be default")
+        if a.codec_name != "aac":
+            failures.append(f"audio codec is {a.codec_name}, expected aac")
 
     if source_duration and probe.duration:
         allowed = source_duration * duration_tolerance

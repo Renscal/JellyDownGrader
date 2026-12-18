@@ -17,12 +17,8 @@ preset = "slower"       # x264 preset; slower = smaller file at the same CRF
 max_fps = 30            # sources above this frame rate are reduced to it
 maxrate = "3M"          # peak bitrate cap
 bufsize = "6M"
-
-[loudness]
-target_lufs = -23.0     # EBU R128 integrated loudness target
-true_peak = -2.0        # dBTP ceiling
-lra = 11.0              # loudness range target
-audio_bitrate = "128k" # bitrate of the normalised AAC track
+audio_bitrate = "192k"  # AAC-LC bitrate for the (converted) original audio track
+audio_channels = 2      # 2 = stereo downmix, browser-safe
 
 [subtitles]
 enabled = true

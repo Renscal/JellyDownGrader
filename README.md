@@ -7,11 +7,12 @@ Each file becomes:
 
 - **Video:** H.264 High 4.0, 8-bit 4:2:0, scaled to 720p. Plays directly in every browser.
 - **Container:** MP4 with `faststart`.
-- **Audio track 1:** the original track, stream-copied, marked default. Your existing audio stays the default.
-- **Audio track 2:** a loudness-normalised AAC stereo track (EBU R128, −23 LUFS). Quieter dialogue is not boosted; only the overall level is evened out.
+- **Audio:** one AAC-LC stereo track, marked default. It is the original audio converted to AAC, so it plays in every browser. AC3, E-AC3 and DTS originals are converted too.
 - **Subtitles:** WebVTT sidecar files, auto-generated with Whisper, in the original language and in Danish.
 
 Jobs run in the background on the worker. The worker pauses while the machine is under load or while someone is watching on Jellyfin.
+
+**Pre-processing rule:** the work a browser would otherwise need from the server is done ahead of time. Every stream in a processed file is browser-playable (H.264 video, AAC audio, WebVTT subtitles), so a processed item plays directly with no server-side transcode. Items the plugin hasn't finished yet still play from their original file, which may need a server transcode until processing catches up.
 
 > **Status:** early development. See [Status](#status) for what exists now.
 
@@ -50,7 +51,7 @@ All profiles use:
 - Frame rate: kept as-is. Sources above 30 fps (50/60) are reduced to 30 fps.
 - Container: MP4 with `+faststart`. Embedded subtitle streams are dropped.
 
-Audio uses two tracks. Track 0 is the original, copied with no re-encoding. Track 1 is AAC-LC stereo, 128 kbps, loudness-normalised to −23 LUFS with a true-peak ceiling of −2 dBTP. Normalisation is two-pass: a first pass measures the track, and a second pass applies the correction linearly.
+Audio is one track: the original, converted to AAC-LC stereo at 192 kbps and marked default. There is no second track and no loudness processing.
 
 ## Worker configuration
 
@@ -79,15 +80,8 @@ Copy `worker/jdg.example.toml` and pass it with `--config`. All keys are optiona
 | `max_fps` | `30` | Sources above this frame rate are reduced to it. |
 | `maxrate` | `"3M"` | Peak bitrate cap. |
 | `bufsize` | `"6M"` | Rate-control buffer, paired with `maxrate`. |
-
-### `[loudness]`
-
-| Key | Default | Meaning |
-|---|---|---|
-| `target_lufs` | `-23.0` | Integrated loudness target (EBU R128). |
-| `true_peak` | `-2.0` | True-peak ceiling in dBTP. |
-| `lra` | `11.0` | Loudness range target. |
-| `audio_bitrate` | `"128k"` | Bitrate of the normalised AAC track. |
+| `audio_bitrate` | `"192k"` | AAC-LC bitrate of the converted audio track. |
+| `audio_channels` | `2` | Output channel count. `2` is a stereo downmix. |
 
 ### `[subtitles]`
 
@@ -132,7 +126,7 @@ Originals are deleted only after the new file passes every check:
 
 1. The output probes as 720p, and its duration is within 1% of the source.
 2. A full decode (`ffmpeg -v error -i out -f null -`) reports no errors.
-3. The output has two audio tracks, and track 1 (the original) is the default.
+3. The output has exactly one audio track, it is AAC, and it is the default.
 4. Subtitle `.vtt` files exist and parse.
 5. The output is written to the share under a temporary name, then renamed into place atomically.
 
@@ -161,18 +155,17 @@ Run the unit tests from the repository root:
 python3 -m unittest discover -s worker/tests -t worker -v
 ```
 
-The tests cover queue ordering, encode command construction, loudness parsing, the stress gate and config loading. They do not run ffmpeg, so they pass without a working encoder.
+The tests cover queue ordering, encode command construction, output verification rules, the stress gate and config loading. Unit tests do not run ffmpeg. The end-to-end test does, and is skipped when no ffmpeg is found.
 
 ## Status
 
 | Area | Status |
 |---|---|
 | Queue ordering (movies first, series by recency / 7-day popularity) | Done, tested |
-| Encode command builder (H.264 720p, two audio tracks, loudness) | Done, tested. Takes the ffmpeg binary as a parameter. End-to-end run on a generated clip passes. |
-| Loudness two-pass measure and parse | Done, tested. Output track measures −23.0 LUFS on the test clip. |
+| Encode command builder (H.264 720p, single AAC audio track, browser-safe) | Done, tested. Takes the ffmpeg binary as a parameter. End-to-end run on a generated clip passes. |
 | Stress gate (hysteresis, playback pause) | Done, tested |
 | Config loader (TOML, defaults, unknown-key errors) | Done, tested |
-| Verification (720p, H.264, two audio tracks with only the original default, duration, full decode) | Done, tested, including end-to-end. Subtitle VTT checks not yet added. |
+| Verification (720p, H.264, one default AAC track, duration, full decode) | Done, tested, including end-to-end. Subtitle VTT checks not yet added. |
 | Worker job loop, state DB, scratch handling, deletion | Not started |
 | Subtitles (faster-whisper, Danish translation) | Not started |
 | Jellyfin plugin (C#, queue view, settings page) | Not started |
@@ -193,7 +186,7 @@ The end-to-end test is skipped when ffmpeg isn't found.
 
 ## Open questions
 
-- **Browser playback of the original audio track.** The original track is kept as the default. If it is AC3, E-AC3 or DTS, browsers can't decode it, which breaks direct play. Options: re-encode the original to AAC stereo as the default, or accept a server-side transcode. This is decided once a real source is probed.
+- **Unprocessed items.** Per your choice, items the plugin hasn't finished are playable from the original. That original may need a server transcode in a browser. This is the one case where playback can still cost server work.
 - **Item identity in Jellyfin.** The output is MP4, so the filename or container can change, which may reset watched state. Keeping the base filename should help. This needs checking on a real item.
 - **Hardware for Danish translation.** The NLLB model needs enough CPU or GPU on the worker.
 

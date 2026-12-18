@@ -26,14 +26,8 @@ class Encoding:
     max_fps: int = 30
     maxrate: str = "3M"
     bufsize: str = "6M"
-
-
-@dataclass
-class Loudness:
-    target_lufs: float = -23.0
-    true_peak: float = -2.0
-    lra: float = 11.0
-    audio_bitrate: str = "128k"
+    audio_bitrate: str = "192k"
+    audio_channels: int = 2
 
 
 @dataclass
@@ -70,7 +64,6 @@ class Jellyfin:
 class Config:
     paths: Paths = field(default_factory=Paths)
     encoding: Encoding = field(default_factory=Encoding)
-    loudness: Loudness = field(default_factory=Loudness)
     subtitles: Subtitles = field(default_factory=Subtitles)
     stress: Stress = field(default_factory=Stress)
     jellyfin: Jellyfin = field(default_factory=Jellyfin)
@@ -79,7 +72,6 @@ class Config:
 _SECTIONS = {
     "paths": Paths,
     "encoding": Encoding,
-    "loudness": Loudness,
     "subtitles": Subtitles,
     "stress": Stress,
     "jellyfin": Jellyfin,
