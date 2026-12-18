@@ -20,6 +20,17 @@
       function call(method, path) {
         return ApiClient.ajax({ type: method, url: ApiClient.getUrl('Jdg/' + path), dataType: 'json' });
       }
+      // ApiClient.ajax rejects with the fetch Response, not an Error, so read its body.
+      function errorText(e) {
+        if (e && typeof e.text === 'function') {
+          return e.text().then(function (body) {
+            var msg = body;
+            try { msg = JSON.parse(body).error || body; } catch (x) { /* not JSON */ }
+            return 'HTTP ' + e.status + ': ' + String(msg).slice(0, 300);
+          }, function () { return 'HTTP ' + e.status; });
+        }
+        return Promise.resolve(String(e));
+      }
       function setEnabled(on) {
         ['#jdgQueueBtn', '#jdgPauseBtn', '#jdgResumeBtn', '#jdgRetryBtn'].forEach(function (id) {
           document.querySelector(id).disabled = !on;
@@ -44,7 +55,9 @@
           document.querySelector('#jdgPause').textContent =
             'Paused by you: ' + (p.user ? 'yes' : 'no') + '. Paused by load or playback: ' + (p.stress ? 'yes' : 'no') + '.';
         }).catch(function (e) {
-          document.querySelector('#jdgCounts').textContent = 'Worker unreachable: ' + e;
+          errorText(e).then(function (msg) {
+            document.querySelector('#jdgCounts').textContent = 'Worker unreachable: ' + msg;
+          });
         });
       }
       function show(label, promise) {
@@ -52,7 +65,9 @@
           document.querySelector('#jdgLog').textContent = label + ': ' + JSON.stringify(r);
           refresh();
         }).catch(function (e) {
-          document.querySelector('#jdgLog').textContent = label + ' failed: ' + e;
+          errorText(e).then(function (msg) {
+            document.querySelector('#jdgLog').textContent = label + ' failed: ' + msg;
+          });
         });
       }
       document.querySelector('#jdgQueueBtn').addEventListener('click', function () { show('Queue', call('POST', 'Queue')); });
