@@ -120,6 +120,20 @@ Pausing sends `SIGSTOP` to the encoder process, and resuming sends `SIGCONT`, so
 | `popularity_window_days` | `7` | Play-count window for the series fallback. |
 | `recent_series_days` | `7` | A series added within this many days counts as recent. |
 
+## Original lifecycle
+
+The original file stays in place, unchanged and playable, for the whole job.
+
+1. **Read:** the worker reads the original from the library share. It never writes to it during processing.
+2. **Stage:** the processed file is written to scratch, then copied to a hidden staging name next to the original (`.jdg-new-<name>.mp4`).
+3. **Verify:** the staged file passes every check (see Safety rules). A file that fails is discarded and the original is kept.
+4. **Swap:** only then is the staged file moved into place.
+   - Same name (`movie.mp4` → `movie.mp4`): one atomic overwrite. The path is never empty.
+   - Different name (`movie.mkv` → `movie.mp4`): the new file is moved in first, then the original is removed. For a moment both exist, and the library refresh shows the item once it's done.
+5. **Recover:** a staging file left by an interrupted run is removed when the worker starts. Originals are never touched by recovery.
+
+The swap refuses to run if the target path already holds a different file, so nothing is overwritten by accident.
+
 ## Safety rules (planned: enforced once the verification step is built)
 
 Originals are deleted only after the new file passes every check:
@@ -166,7 +180,8 @@ The tests cover queue ordering, encode command construction, output verification
 | Stress gate (hysteresis, playback pause) | Done, tested |
 | Config loader (TOML, defaults, unknown-key errors) | Done, tested |
 | Verification (720p, H.264, one default AAC track, duration, full decode) | Done, tested, including end-to-end. Subtitle VTT checks not yet added. |
-| Worker job loop, state DB, scratch handling, deletion | Not started |
+| Original lifecycle: staged write, atomic swap, recovery (`jdg/swap.py`) | Done, tested |
+| Worker job loop, state DB, scratch handling | Not started |
 | Subtitles (faster-whisper, Danish translation) | Not started |
 | Jellyfin plugin (C#, queue view, settings page) | Not started |
 
