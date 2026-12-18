@@ -371,4 +371,4 @@ The end-to-end test is skipped when ffmpeg isn't found.
 
 ## Licence
 
-Not yet chosen.
+Released into the public domain under the [Unlicense](https://unlicense.org) (see `LICENSE`). Anyone may use, copy, modify and distribute it for any purpose, with no warranty.
