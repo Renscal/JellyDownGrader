@@ -61,12 +61,20 @@ class Jellyfin:
 
 
 @dataclass
+class Worker:
+    api_host: str = "127.0.0.1"   # bind address for the plugin API
+    api_port: int = 8787
+    api_token: str = ""           # shared secret the plugin sends as X-Jdg-Token
+
+
+@dataclass
 class Config:
     paths: Paths = field(default_factory=Paths)
     encoding: Encoding = field(default_factory=Encoding)
     subtitles: Subtitles = field(default_factory=Subtitles)
     stress: Stress = field(default_factory=Stress)
     jellyfin: Jellyfin = field(default_factory=Jellyfin)
+    worker: Worker = field(default_factory=Worker)
 
 
 _SECTIONS = {
@@ -75,6 +83,7 @@ _SECTIONS = {
     "subtitles": Subtitles,
     "stress": Stress,
     "jellyfin": Jellyfin,
+    "worker": Worker,
 }
 
 

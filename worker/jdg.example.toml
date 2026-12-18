@@ -43,3 +43,8 @@ url = "http://jellyfin.local:8096"
 api_key = ""                        # Jellyfin dashboard -> API Keys
 popularity_window_days = 7          # play-count window for the series fallback
 recent_series_days = 7              # a series added within this window counts as "new"
+
+[worker]
+api_host = "127.0.0.1"   # change only if the Jellyfin plugin runs on another machine
+api_port = 8787
+api_token = ""            # required: a long random string, also set in the plugin

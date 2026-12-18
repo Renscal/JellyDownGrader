@@ -120,6 +120,34 @@ Pausing sends `SIGSTOP` to the encoder process, and resuming sends `SIGCONT`, so
 | `popularity_window_days` | `7` | Play-count window for the series fallback. |
 | `recent_series_days` | `7` | A series added within this many days counts as recent. |
 
+## Running the worker
+
+```bash
+python3 -m jdg --config /etc/jdg/jdg.toml
+```
+
+The worker refuses to start unless `[worker] api_token` is set. It keeps its queue in `paths.state_db`. On start it requeues any job that was running when it stopped.
+
+It runs one job at a time. Each job goes through: encode to scratch, verify, copy to a staging name next to the original, check the copy, swap, then the refresh policy. A failed job is marked `error` with its message; the original is left as it was. Use `POST /retry-errors` to requeue failed jobs.
+
+### Plugin API
+
+The plugin talks to the worker over HTTP on `[worker] api_host:api_port`. Every request must send the header `X-Jdg-Token: <api_token>`.
+
+| Method and path | Body | Purpose |
+|---|---|---|
+| `POST /jobs` | list of `{item_id, kind, path, series_id?, season?, episode?, season_complete?}` | Add jobs in the order given. `kind` is `movie` or `episode`. Items already queued or done are ignored. |
+| `GET /status` | none | Queue counts and pause state (`user`, `stress`). |
+| `POST /pause` | none | User pause. Also flushes any waiting library refresh. |
+| `POST /resume` | none | Clears the user pause. |
+| `POST /retry-errors` | none | Requeues every failed job. |
+
+Bad input returns `400`, a wrong or missing token returns `401`.
+
+### Pausing
+
+The worker pauses when the stress gate says so, or when the user pauses from Jellyfin. A running encode is stopped with `SIGSTOP` and continued with `SIGCONT`, so it keeps its progress. A job that exceeds its timeout is killed.
+
 ## Original lifecycle
 
 The original file stays in place, unchanged and playable, for the whole job.
@@ -191,8 +219,8 @@ The tests cover queue ordering, encode command construction, output verification
 | Verification (720p, H.264, one default AAC track, duration, full decode) | Done, tested, including end-to-end. Subtitle VTT checks not yet added. |
 | Original lifecycle: staged write, atomic swap, recovery (`jdg/swap.py`) | Done, tested |
 | Library refresh timing (movies each, episodes per season or on user pause) | Done, tested |
-| Worker job loop, state DB, scratch handling | Not started |
-| Subtitles (faster-whisper, Danish translation) | Not started |
+| Worker job loop, SQLite queue, pausable encoder, HTTP API | Done, tested, including real-media pipeline runs |
+| Subtitles (WebVTT output, faster-whisper, Danish translation) | Not started |
 | Jellyfin plugin (C#, queue view, settings page) | Not started |
 
 **Known blockers on the development machine:**
