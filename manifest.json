@@ -9,12 +9,12 @@
     "imageUrl": "",
     "versions": [
       {
-        "version": "0.1.0.0",
-        "changelog": "First release: settings page, queue page, admin API, storage saved figure.",
-        "targetAbi": "12.4.0.0",
-        "sourceUrl": "https://github.com/Renscal/JellyDownGrader/releases/download/v0.1.0/JellyDownGrader_0.1.0.zip",
-        "checksum": "39f4f21e98b4a7e82a4f946fe10a58ce",
-        "timestamp": "2026-12-18T00:00:00Z"
+        "version": "0.1.1.0",
+        "changelog": "Built for Jellyfin 10.11 (net9.0). Settings page, queue page, admin API, storage saved figure.",
+        "targetAbi": "10.11.11.0",
+        "sourceUrl": "https://github.com/Renscal/JellyDownGrader/releases/download/v0.1.1/JellyDownGrader_0.1.1.zip",
+        "checksum": "eceb3dd97d0c28e278fe549391798f8f",
+        "timestamp": "2026-12-18T18:00:00Z"
       }
     ]
   }
