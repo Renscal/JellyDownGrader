@@ -76,7 +76,9 @@ class StressGate:
 
 
 def read_load_per_core() -> float:
-    return os.getloadavg()[2] / (os.cpu_count() or 1)
+    """5-minute load average divided by the core count. os.getloadavg() returns
+    (1-, 5-, 15-minute) in that order, so index 1 is the 5-minute value."""
+    return os.getloadavg()[1] / (os.cpu_count() or 1)
 
 
 def read_cpu_temp_c() -> float | None:

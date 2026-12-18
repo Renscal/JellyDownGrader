@@ -13,11 +13,16 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable
 
-from . import verify
+import json
+import sys
+from pathlib import Path as _Path
+
+from . import verify, subs as subtitles_mod
+from .config import Subtitles
 from .encode import ANIMATION_PROFILE, EPISODE_PROFILE, MOVIE_PROFILE, EncodeProfile, build_encode_cmd
 from .refresh import RefreshPolicy
 from .runner import CommandFailed, run_pausable
-from .swap import staging_path, swap_in
+from .swap import STAGE_PREFIX, final_path, staging_path, swap_in
 
 log = logging.getLogger("jdg.pipeline")
 
@@ -52,6 +57,9 @@ def process_job(
     on_refresh: Callable[[], None],
     poll_seconds: float = 1.0,
     animation: bool = False,
+    subtitles: Subtitles | None = None,
+    subs_python: str = sys.executable,
+    subs_cwd: str = str(_Path(__file__).resolve().parents[1]),
 ) -> None:
     """Run one job. Raises on any failure; the original is untouched in that case."""
     if not job.path.is_file():
@@ -60,6 +68,7 @@ def process_job(
     scratch_dir.mkdir(parents=True, exist_ok=True)
     work = scratch_dir / f"{job.item_id}.mp4"
     work.unlink(missing_ok=True)
+    to_clean: list[Path] = []
 
     try:
         # 1. Encode (reads the original, writes only to scratch).
@@ -85,18 +94,35 @@ def process_job(
         if failures:
             raise CommandFailed(f"verification failed: {failures}")
 
-        # 3. Stage next to the original on the share, then check the copy.
+        # 3. Subtitles: transcribe the original (read-only) and translate.
+        subtitle_files: list[tuple[str, Path]] = []
+        if subtitles is not None and subtitles.enabled:
+            subtitle_files = _make_subtitles(
+                job, subtitles, scratch_dir, python=subs_python, cwd=subs_cwd,
+                should_pause=should_pause, poll_seconds=poll_seconds)
+
+        # 4. Stage next to the original on the share, then check the copies.
         staged = staging_path(job.path)
         _copy_fsync(work, staged)
         if staged.stat().st_size != work.stat().st_size:
             raise CommandFailed("staged copy size differs from verified output")
+        sidecars: list[tuple[Path, Path]] = []
+        for lang, vtt in subtitle_files:
+            staged_vtt = job.path.parent / f"{STAGE_PREFIX}{job.path.stem}.{lang}.vtt"
+            _copy_fsync(vtt, staged_vtt)
+            to_clean.append(staged_vtt)
+            final_vtt = final_path(job.path).with_name(f"{final_path(job.path).stem}.{lang}.vtt")
+            sidecars.append((staged_vtt, final_vtt))
+        to_clean.append(staged)
 
-        # 4. Swap. The original is replaced only now.
-        swap_in(job.path, staged, [])
+        # 5. Swap. The original is replaced only now.
+        swap_in(job.path, staged, [], sidecars=sidecars)
     finally:
         work.unlink(missing_ok=True)
+        for leftover in to_clean:
+            leftover.unlink(missing_ok=True)
 
-    # 5. Refresh only as the policy allows.
+    # 6. Refresh only as the policy allows.
     if job.kind == "movie":
         refresh_now = refresh_policy.on_movie_done()
     else:
@@ -104,6 +130,48 @@ def process_job(
     if refresh_now:
         on_refresh()
     log.info("done %s", job.path.name)
+
+
+def _make_subtitles(job: Job, subs: Subtitles, scratch: Path, *, python: str, cwd: str,
+                    should_pause: Callable[[], bool], poll_seconds: float) -> list[tuple[str, Path]]:
+    """Transcribe the original in its spoken language, then translate for each
+    target language that differs from it. Runs in the subtitle environment so
+    it can be paused. Returns (language, vtt_path) pairs in scratch."""
+    lang_arg = subs.original_language or "auto"
+    run = run_pausable(
+        [python, "-m", "jdg.subs_cli", "transcribe", str(job.path),
+         subs.whisper_model, subs.device, subs.compute_type, lang_arg],
+        should_pause=should_pause, poll_seconds=poll_seconds, capture_stdout=True, cwd=cwd,
+    )
+    if run.returncode != 0:
+        raise CommandFailed(f"transcription failed: {run.stderr[-500:]}")
+    data = json.loads(run.stdout)
+    source = data["language"]
+    cues = [subtitles_mod.Cue(c["start"], c["end"], c["text"]) for c in data["cues"]]
+    if not any(c.text.strip() for c in cues):
+        raise CommandFailed("no speech found; refusing an empty subtitle track")
+
+    outputs: list[tuple[str, Path]] = []
+    src_vtt = scratch / f"{job.item_id}.{source}.vtt"
+    subtitles_mod.write_vtt(str(src_vtt), cues)
+    outputs.append((source, src_vtt))
+
+    for target in subs.translate_to:
+        if not subtitles_mod.needs_translation(source, target):
+            continue
+        run = run_pausable(
+            [python, "-m", "jdg.subs_cli", "translate", subs.translation_model, source, target],
+            should_pause=should_pause, poll_seconds=poll_seconds, capture_stdout=True, cwd=cwd,
+            input_text=json.dumps([{"start": c.start, "end": c.end, "text": c.text} for c in cues]),
+        )
+        if run.returncode != 0:
+            raise CommandFailed(f"translation to {target} failed: {run.stderr[-500:]}")
+        translated = [subtitles_mod.Cue(c["start"], c["end"], c["text"])
+                      for c in json.loads(run.stdout)["cues"]]
+        vtt = scratch / f"{job.item_id}.{target}.vtt"
+        subtitles_mod.write_vtt(str(vtt), translated)
+        outputs.append((target, vtt))
+    return outputs
 
 
 def _frame_rate(tools: Tools, path: str) -> float | None:

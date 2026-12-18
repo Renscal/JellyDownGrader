@@ -34,6 +34,12 @@ class PipelineEndToEnd(unittest.TestCase):
         self.lib = self.root / "library"
         self.lib.mkdir()
         self.cfg = Config()
+        # Tests must not depend on the machine's load: disable the stress gate.
+        self.cfg.stress.load_high = 1e9
+        self.cfg.stress.temp_high_c = 1e9
+        self.cfg.stress.pause_on_playback = False
+        # Subtitles need the separate faster-whisper environment; test_subs_e2e covers them.
+        self.cfg.subtitles.enabled = False
         self.cfg.paths.scratch_dir = str(self.root / "scratch")
         self.cfg.paths.state_db = str(self.root / "state.db")
         self.conn = db.connect(Path(self.cfg.paths.state_db))

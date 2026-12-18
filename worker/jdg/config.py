@@ -33,6 +33,7 @@ class Encoding:
 @dataclass
 class Subtitles:
     enabled: bool = True
+    python: str = "python3"          # interpreter with faster-whisper installed
     whisper_model: str = "large-v3"
     device: str = "auto"             # "auto", "cuda" or "cpu"
     compute_type: str = "int8"

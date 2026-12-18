@@ -85,9 +85,12 @@ Copy `worker/jdg.example.toml` and pass it with `--config`. All keys are optiona
 
 ### `[subtitles]`
 
+Subtitles run in their own Python environment, because faster-whisper is installed there and not in the worker's. Set `python` to that environment's interpreter. Transcription and translation run as subprocesses, so they pause with the encoder.
+
 | Key | Default | Meaning |
 |---|---|---|
 | `enabled` | `true` | Turn subtitle generation on or off. |
+| `python` | `"python3"` | Interpreter with `faster-whisper` installed (and `transformers` for translation). |
 | `whisper_model` | `"large-v3"` | faster-whisper model. Smaller models are faster but less accurate. |
 | `device` | `"auto"` | `"auto"`, `"cuda"` or `"cpu"`. |
 | `compute_type` | `"int8"` | Use `int8` on CPU, `float16` on CUDA. |
@@ -147,6 +150,17 @@ Bad input returns `400`, a wrong or missing token returns `401`.
 ### Pausing
 
 The worker pauses when the stress gate says so, or when the user pauses from Jellyfin. A running encode is stopped with `SIGSTOP` and continued with `SIGCONT`, so it keeps its progress. A job that exceeds its timeout is killed.
+
+## Subtitles
+
+For each job, subtitles are made from the original audio before anything is swapped in:
+
+1. **Transcribe** in the spoken language. The language is detected unless `original_language` is set.
+2. **Refuse an empty track.** If no speech is found, the job fails and the original is kept.
+3. **Translate** each language in `translate_to` that differs from the source. Translation runs from the transcript, not through Whisper's own translate task, which only outputs English. A language equal to the source is skipped.
+4. **Write WebVTT** sidecars, `<Name>.<lang>.vtt`, next to the processed file. They are swapped in together with the video.
+
+Accuracy depends on the Whisper model. On the test clip (Danish speech, generated with espeak-ng), `tiny` mistranscribes Danish badly, while `small` with the language fixed transcribes it correctly. Use `large-v3` (the default) for the best quality, if the worker has a GPU; on CPU it's much slower than real time.
 
 ## Original lifecycle
 
@@ -220,7 +234,8 @@ The tests cover queue ordering, encode command construction, output verification
 | Original lifecycle: staged write, atomic swap, recovery (`jdg/swap.py`) | Done, tested |
 | Library refresh timing (movies each, episodes per season or on user pause) | Done, tested |
 | Worker job loop, SQLite queue, pausable encoder, HTTP API | Done, tested, including real-media pipeline runs |
-| Subtitles (WebVTT output, faster-whisper, Danish translation) | Not started |
+| Subtitles: WebVTT output, faster-whisper transcription, sidecars swapped in with the video | Done. Real Danish speech test passes with the `small` model. |
+| Subtitles: Danish translation (NLLB) | Code done, tested with a stub. Real model not run yet. |
 | Jellyfin plugin (C#, queue view, settings page) | Not started |
 
 **Known blockers on the development machine:**

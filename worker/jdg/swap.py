@@ -40,25 +40,44 @@ def final_path(original: Path) -> Path:
     return original.with_suffix(FINAL_SUFFIX)
 
 
-def swap_in(original: Path, staged: Path, verification_failures: list[str]) -> Path:
-    """Replace `original` with `staged`. Refuses to run unless verification
-    passed. Returns the final path of the processed file."""
+def swap_in(
+    original: Path,
+    staged: Path,
+    verification_failures: list[str],
+    sidecars: list[tuple[Path, Path]] | tuple = (),
+) -> Path:
+    """Replace `original` with `staged`, and move each (staged_sidecar,
+    final_sidecar) pair into place (subtitle files). Refuses to run unless
+    verification passed. Sidecars go in first, since they never collide with
+    the original. Returns the final path of the processed file."""
     if verification_failures:
         raise SwapError(f"refusing to replace original: {verification_failures}")
     if not original.is_file():
         raise SwapError(f"original missing: {original}")
     if not staged.is_file() or staged.stat().st_size == 0:
         raise SwapError(f"staged file missing or empty: {staged}")
+    for staged_side, _ in sidecars:
+        if not staged_side.is_file() or staged_side.stat().st_size == 0:
+            raise SwapError(f"staged subtitle missing or empty: {staged_side}")
 
     final = final_path(original)
-    if final == original:
-        os.replace(staged, original)  # atomic overwrite, no gap
-        return final
-
-    if final.exists():
+    if final != original and final.exists():
         raise SwapError(f"target already exists, not overwriting: {final}")
-    os.replace(staged, final)   # atomic: the new file appears first
-    original.unlink()           # then the old one goes
+
+    moved: list[Path] = []
+    try:
+        for staged_side, final_side in sidecars:
+            os.replace(staged_side, final_side)
+            moved.append(final_side)
+        if final == original:
+            os.replace(staged, original)  # atomic overwrite, no gap
+        else:
+            os.replace(staged, final)     # atomic: the new file appears first
+            original.unlink()             # then the old one goes
+    except OSError:
+        for path in moved:
+            path.unlink(missing_ok=True)
+        raise
     return final
 
 

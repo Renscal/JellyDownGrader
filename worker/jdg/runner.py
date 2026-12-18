@@ -20,6 +20,7 @@ class RunResult:
     returncode: int
     stderr: str
     paused_seconds: float
+    stdout: str = ""
 
 
 class CommandFailed(Exception):
@@ -32,13 +33,21 @@ def run_pausable(
     should_pause: Callable[[], bool],
     poll_seconds: float = 1.0,
     timeout: float | None = None,
+    capture_stdout: bool = False,
+    cwd: str | None = None,
+    input_text: str | None = None,
 ) -> RunResult:
     """Run `args`. Whenever `should_pause()` is True the process group is
     stopped; it is resumed once `should_pause()` goes False."""
     proc = subprocess.Popen(
-        args, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE,
-        text=True, start_new_session=True,
+        args,
+        stdout=subprocess.PIPE if capture_stdout else subprocess.DEVNULL,
+        stdin=subprocess.PIPE if input_text is not None else subprocess.DEVNULL,
+        stderr=subprocess.PIPE, text=True, start_new_session=True, cwd=cwd,
     )
+    if input_text is not None:
+        proc.stdin.write(input_text)
+        proc.stdin.close()
     pgid = os.getpgid(proc.pid)
     stopped = False
     paused_total = 0.0
@@ -75,4 +84,8 @@ def run_pausable(
     if proc.stderr:
         stderr = proc.stderr.read()
         proc.stderr.close()
-    return RunResult(proc.returncode, stderr.strip(), paused_total)
+    stdout = ""
+    if proc.stdout:
+        stdout = proc.stdout.read()
+        proc.stdout.close()
+    return RunResult(proc.returncode, stderr.strip(), paused_total, stdout)

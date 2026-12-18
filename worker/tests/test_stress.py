@@ -53,5 +53,15 @@ class StressGateTests(unittest.TestCase):
         self.assertFalse(gate.update(Sample(0.2, None, 0), now=0))
 
 
+class LoadReadingTests(unittest.TestCase):
+    def test_uses_five_minute_load_average(self):
+        from unittest import mock
+        from jdg import stress
+
+        with mock.patch("jdg.stress.os.getloadavg", return_value=(0.1, 2.0, 9.0)), \
+             mock.patch("jdg.stress.os.cpu_count", return_value=4):
+            self.assertAlmostEqual(stress.read_load_per_core(), 0.5)
+
+
 if __name__ == "__main__":
     unittest.main()

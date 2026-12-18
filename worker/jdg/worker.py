@@ -152,6 +152,8 @@ class Worker:
                 refresh_policy=self.policy,
                 on_refresh=self._refresh,
                 poll_seconds=1.0,
+                subtitles=self.cfg.subtitles,
+                subs_python=self.cfg.subtitles.python,
             )
             with self.db_lock:
                 db.mark(self.conn, item_id, "done")

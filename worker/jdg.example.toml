@@ -22,6 +22,7 @@ audio_channels = 2      # 2 = stereo downmix, browser-safe
 
 [subtitles]
 enabled = true
+python = "/home/you/.local/share/jdg-venv/bin/python"   # interpreter with faster-whisper
 whisper_model = "large-v3"          # faster-whisper model name
 device = "auto"                     # "auto", "cuda" or "cpu"
 compute_type = "int8"               # int8 for CPU, float16 for CUDA
