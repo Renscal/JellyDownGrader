@@ -13,6 +13,8 @@ class Paths:
     library_share: str = "/mnt/jellyfin-media"   # NFS/SMB mount of the Jellyfin library
     scratch_dir: str = "/var/tmp/jdg-scratch"    # local working copies on the worker
     state_db: str = "/var/lib/jdg/state.db"
+    ffmpeg: str = "ffmpeg"                       # path to ffmpeg; use a private build if needed
+    ffprobe: str = "ffprobe"
 
 
 @dataclass

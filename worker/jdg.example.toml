@@ -6,6 +6,8 @@
 library_share = "/mnt/jellyfin-media"   # NFS/SMB mount of the Jellyfin library
 scratch_dir = "/var/tmp/jdg-scratch"    # local working copies on the worker
 state_db = "/var/lib/jdg/state.db"      # SQLite job state
+ffmpeg = "ffmpeg"                       # e.g. "/home/you/.local/bin/ffmpeg" for a private build
+ffprobe = "ffprobe"                     # same directory as ffmpeg in a private build
 
 [encoding]
 movie_crf = 24          # 18 (near-lossless) to 28 (small); lower = larger file

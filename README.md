@@ -65,6 +65,8 @@ Copy `worker/jdg.example.toml` and pass it with `--config`. All keys are optiona
 | `library_share` | `/mnt/jellyfin-media` | Mount point of the Jellyfin library (NFS/SMB). |
 | `scratch_dir` | `/var/tmp/jdg-scratch` | Local directory for working copies. Needs enough free space for one encoded file plus its source. |
 | `state_db` | `/var/lib/jdg/state.db` | SQLite file holding the job queue and status. |
+| `ffmpeg` | `"ffmpeg"` | ffmpeg binary to run. Set a full path to use a private build. |
+| `ffprobe` | `"ffprobe"` | ffprobe binary to run. |
 
 ### `[encoding]`
 
