@@ -1,0 +1,21 @@
+[
+  {
+    "guid": "8f2b6c1e-4d7a-4b9e-9c3a-5e1f0a7d2b11",
+    "name": "JellyDownGrader",
+    "description": "Hands library items to a worker that pre-encodes them for browser playback.",
+    "overview": "Pre-encodes Jellyfin media to browser-safe 720p H.264 MP4 on a separate worker and swaps the new file in once it is verified.",
+    "owner": "Renscal",
+    "category": "General",
+    "imageUrl": "",
+    "versions": [
+      {
+        "version": "0.1.0.0",
+        "changelog": "First release: settings page, queue page, admin API, storage saved figure.",
+        "targetAbi": "12.4.0.0",
+        "sourceUrl": "https://github.com/Renscal/JellyDownGrader/releases/download/v0.1.0/JellyDownGrader_0.1.0.zip",
+        "checksum": "39f4f21e98b4a7e82a4f946fe10a58ce",
+        "timestamp": "2026-12-18T00:00:00Z"
+      }
+    ]
+  }
+]
