@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html>
+<head><meta charset="utf-8"><title>JellyDownGrader queue</title></head>
+<body>
+<div data-role="page" class="page type-interior pluginConfigurationPage" id="jdgQueuePage">
+  <div data-role="content">
+    <div class="content-primary">
+      <h2>JellyDownGrader</h2>
+      <p id="jdgCounts">Loading status...</p>
+      <p id="jdgPause"></p>
+      <button is="emby-button" id="jdgQueueBtn" class="raised button-submit">Queue library</button>
+      <button is="emby-button" id="jdgPauseBtn" class="raised">Pause</button>
+      <button is="emby-button" id="jdgResumeBtn" class="raised">Resume</button>
+      <button is="emby-button" id="jdgRetryBtn" class="raised">Retry failed</button>
+      <pre id="jdgLog"></pre>
+    </div>
+  </div>
+  <script type="text/javascript">
+    (function () {
+      function call(method, path) {
+        return ApiClient.ajax({ type: method, url: ApiClient.getUrl('Jdg/' + path), dataType: 'json' });
+      }
+      function refresh() {
+        call('GET', 'Status').then(function (s) {
+          var c = s.counts || {};
+          document.querySelector('#jdgCounts').textContent =
+            'Queued ' + (c.queued || 0) + ', running ' + (c.running || 0) +
+            ', done ' + (c.done || 0) + ', failed ' + (c.error || 0);
+          var p = s.paused || {};
+          document.querySelector('#jdgPause').textContent =
+            'Paused by you: ' + (p.user ? 'yes' : 'no') + '. Paused by load or playback: ' + (p.stress ? 'yes' : 'no') + '.';
+        }).catch(function (e) {
+          document.querySelector('#jdgCounts').textContent = 'Worker unreachable: ' + e;
+        });
+      }
+      function show(label, promise) {
+        promise.then(function (r) {
+          document.querySelector('#jdgLog').textContent = label + ': ' + JSON.stringify(r);
+          refresh();
+        }).catch(function (e) {
+          document.querySelector('#jdgLog').textContent = label + ' failed: ' + e;
+        });
+      }
+      document.querySelector('#jdgQueueBtn').addEventListener('click', function () { show('Queue', call('POST', 'Queue')); });
+      document.querySelector('#jdgPauseBtn').addEventListener('click', function () { show('Pause', call('POST', 'Pause')); });
+      document.querySelector('#jdgResumeBtn').addEventListener('click', function () { show('Resume', call('POST', 'Resume')); });
+      document.querySelector('#jdgRetryBtn').addEventListener('click', function () { show('Retry', call('POST', 'RetryErrors')); });
+      document.querySelector('#jdgQueuePage').addEventListener('pageshow', refresh);
+    })();
+  </script>
+</div>
+</body>
+</html>

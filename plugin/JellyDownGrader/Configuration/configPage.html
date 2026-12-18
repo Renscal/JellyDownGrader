@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html>
+<head><meta charset="utf-8"><title>JellyDownGrader</title></head>
+<body>
+<div data-role="page" class="page type-interior pluginConfigurationPage" id="jdgConfigPage">
+  <div data-role="content">
+    <div class="content-primary">
+      <form id="jdgConfigForm">
+        <div class="inputContainer">
+          <label for="workerUrl">Worker URL</label>
+          <input id="workerUrl" type="text" is="emby-input" />
+        </div>
+        <div class="inputContainer">
+          <label for="apiToken">API token (must match the worker's api_token)</label>
+          <input id="apiToken" type="password" is="emby-input" />
+        </div>
+        <div class="inputContainer">
+          <label for="popularityWindowDays">Popularity window (days)</label>
+          <input id="popularityWindowDays" type="number" is="emby-input" min="1" />
+        </div>
+        <div class="inputContainer">
+          <label for="recentSeriesDays">Recent series window (days)</label>
+          <input id="recentSeriesDays" type="number" is="emby-input" min="1" />
+        </div>
+        <div class="inputContainer">
+          <label>
+            <input id="usePlaybackReporting" type="checkbox" is="emby-checkbox" />
+            <span>Use Playback Reporting for play counts</span>
+          </label>
+        </div>
+        <button is="emby-button" type="submit" class="raised button-submit block">Save</button>
+      </form>
+    </div>
+  </div>
+  <script type="text/javascript">
+    var JdgConfig = {
+      pluginUniqueId: '8f2b6c1e-4d7a-4b9e-9c3a-5e1f0a7d2b11'
+    };
+    document.querySelector('#jdgConfigPage').addEventListener('pageshow', function () {
+      Dashboard.showLoadingMsg();
+      ApiClient.getPluginConfiguration(JdgConfig.pluginUniqueId).then(function (config) {
+        document.querySelector('#workerUrl').value = config.WorkerUrl;
+        document.querySelector('#apiToken').value = config.ApiToken;
+        document.querySelector('#popularityWindowDays').value = config.PopularityWindowDays;
+        document.querySelector('#recentSeriesDays').value = config.RecentSeriesDays;
+        document.querySelector('#usePlaybackReporting').checked = config.UsePlaybackReporting;
+        Dashboard.hideLoadingMsg();
+      });
+    });
+    document.querySelector('#jdgConfigForm').addEventListener('submit', function (e) {
+      e.preventDefault();
+      Dashboard.showLoadingMsg();
+      ApiClient.getPluginConfiguration(JdgConfig.pluginUniqueId).then(function (config) {
+        config.WorkerUrl = document.querySelector('#workerUrl').value;
+        config.ApiToken = document.querySelector('#apiToken').value;
+        config.PopularityWindowDays = parseInt(document.querySelector('#popularityWindowDays').value, 10);
+        config.RecentSeriesDays = parseInt(document.querySelector('#recentSeriesDays').value, 10);
+        config.UsePlaybackReporting = document.querySelector('#usePlaybackReporting').checked;
+        return ApiClient.updatePluginConfiguration(JdgConfig.pluginUniqueId, config);
+      }).then(function () {
+        Dashboard.processPluginConfigurationUpdateResult();
+      });
+    });
+  </script>
+</div>
+</body>
+</html>

@@ -21,7 +21,7 @@ Jobs run in the background on the worker. The worker pauses while the machine is
 | Part | Where it runs | Language | Status |
 |---|---|---|---|
 | `worker/` | Debian box | Python 3.11+ | Core logic in place (see Status) |
-| `plugin/` | Jellyfin server | C# (.NET) | Not started |
+| `plugin/` | Jellyfin server | C# (.NET 10, Jellyfin 12.x) | Built, unit-tested. Not yet loaded in a live Jellyfin (see Status). |
 
 The worker reads and writes the Jellyfin library over a network share (NFS or SMB). It keeps local working copies in a scratch directory.
 
@@ -176,6 +176,40 @@ The original file stays in place, unchanged and playable, for the whole job.
 
 The swap refuses to run if the target path already holds a different file, so nothing is overwritten by accident.
 
+## Jellyfin plugin
+
+The plugin is in `plugin/JellyDownGrader`. It adds two admin pages in the Jellyfin dashboard:
+
+- **Settings:** worker URL, API token (must equal the worker's `api_token`), play-count window, recent-series window, and whether to use Playback Reporting.
+- **JellyDownGrader queue:** worker status, **Queue library** (builds the ordered queue and sends it to the worker), **Pause** and **Resume** (your pause, which also runs any waiting library refresh), and **Retry failed**.
+
+The plugin builds the queue from the library using the ordering rules in the README's Priority section. Items that already look pre-made (MP4, H.264, 720p, one AAC track) are skipped.
+
+Admin endpoints (all need Jellyfin's admin policy):
+
+| Method and path | Purpose |
+|---|---|
+| `POST /Jdg/Queue` | Build the queue from the library and send it to the worker. |
+| `GET /Jdg/Status` | Worker status. |
+| `POST /Jdg/Pause` | User pause. |
+| `POST /Jdg/Resume` | Resume after a user pause. |
+| `POST /Jdg/RetryErrors` | Requeue failed jobs. |
+
+### Building
+
+```bash
+export DOTNET_ROOT=$HOME/.dotnet PATH=$HOME/.dotnet:$PATH   # if dotnet is user-installed
+cd plugin
+dotnet test JellyDownGrader.Tests        # ordering rules
+dotnet build JellyDownGrader             # output: JellyDownGrader/bin/Debug/net10.0/
+```
+
+Install by copying the built `JellyDownGrader.dll` into a folder under Jellyfin's `plugins/` directory (for example `plugins/JellyDownGrader/`), then restarting Jellyfin. Jellyfin's packaging step (a `meta.json` and zip) is not written yet.
+
+### Play counts (Playback Reporting)
+
+The series fallback reads play counts from the Playback Reporting plugin's query endpoint (`/user_usage_stats/submit_custom_query`), over the window in `PopularityWindowDays`. The SQL assumes a table named `PlaybackActivity` with `ItemId` and `DateCreated` columns. Check this against the installed plugin version. If the query fails, ordering falls back to recency only, and the failure is not reported.
+
 ## Library refresh timing
 
 Jellyfin is told to refresh its library only at these points:
@@ -236,12 +270,14 @@ The tests cover queue ordering, encode command construction, output verification
 | Worker job loop, SQLite queue, pausable encoder, HTTP API | Done, tested, including real-media pipeline runs |
 | Subtitles: WebVTT output, faster-whisper transcription, sidecars swapped in with the video | Done. Real Danish speech test passes with the `small` model. |
 | Subtitles: Danish translation (NLLB) | Code done, tested with a stub. Real model not run yet. |
-| Jellyfin plugin (C#, queue view, settings page) | Not started |
+| Jellyfin plugin: settings page, queue page, admin API, queue builder | Built. C# ordering rules unit-tested (4 xUnit tests). Not run in a live Jellyfin server yet. |
+| Jellyfin plugin packaging (meta.json and zip) | Not started |
 
 **Known blockers on the development machine:**
 
 - The system `ffmpeg` package needs `libjxl` 0.13, but the system has 0.12, and `libjxl` is pinned in `/etc/pacman.conf` for Hyprland. Resolved: a private ffmpeg 9.1 is built into `~/.local/bin` (libx264 enabled, libjxl disabled). Point `paths.ffmpeg` and `paths.ffprobe` at it.
-- `dotnet` is not installed, so the plugin can't be built yet.
+- `dotnet` is not in the system packages. A user-level .NET 10 SDK is installed in `~/.dotnet` and builds the plugin.
+- No Jellyfin server runs on this machine, so the plugin hasn't been loaded in a live server. Its dashboard pages and the Playback Reporting query are untested against a real Jellyfin.
 
 **Running the end-to-end test with the private build:**
 
